@@ -17,7 +17,7 @@ jobs:
       - name: Render'da derlemeyi baslat
         run: |
           kod=$(curl -s -o /tmp/yanit -w "%{http_code}" -X POST \
-            https://api.render.com/v1/services/srv-dbvbdldg1s2s73ep4bp0/deploys \
+            https://api.render.com/v1/services/srv-dc40oe97lnhs73f2j3q0/deploys \
             -H "Authorization: Bearer ${{ secrets.RENDER_API_KEY }}" \
             -H "Content-Type: application/json" -d '{}')
           echo "HTTP $kod"
