@@ -1,12 +1,9 @@
-"""Uygulamayı kendi kendine uyanık tutan hafif bekçi.
+"""Uygulamayı uyanık tutan bekçi (Neon Free kotası için kapalı).
 
-Render ücretsiz örnek (instance) 15 dakika trafik almazsa uyur; soğuk
-uyanma yaklaşık 40 saniye sürer. Bu bekçi 02:00-22:59 UTC (05:00-01:55
-İstanbul) arasında 10 dakikada bir kendi sağlık adresine istek atar, böylece
-gündüz uyuma olmaz. Gece istek atılmaz: aylık 750 saat sınırı aşılmaz ve
-gece gelen kullanıcı zaten uyanmayı kendisi başlatmış olur.
-
-Yerelde (RENDER_EXTERNAL_URL / PUSULA_CANLI_URL yokken) bekçi hiç başlamaz.
+GitHub Actions ``.github/workflows/uyanik.yml`` 20 dakikada bir sağlık
+kontrolü yapar. Neon 5 dakika hareketsizlikten sonra scale-to-zero olduğu
+için uygulama içinden ek ping atılmamalı: 5-10 dakikalık aralıklar
+100 CU-saat/ay Free kotasını tüketir ve veritabanını durdurur.
 """
 from __future__ import annotations
 
@@ -47,8 +44,10 @@ async def _dongu(hedef: str) -> None:
 
 
 def basla() -> asyncio.Task | None:
-    """Bekçiyi arka planda başlatır; adres yoksa hiçbir şey yapmaz."""
-    hedef = hedef_adres()
-    if not hedef:
-        return None
-    return asyncio.create_task(_dongu(hedef), name="bekci")
+    """Uyanık tutma bekçisi kapalı: Neon Free kotasını (100 CU-saat/ay) korur.
+
+    Uyanık tutma işi GitHub Actions ``.github/workflows/uyanik.yml`` içinde
+    20 dakikada bir yapılır; Neon 5 dk hareketsizlikte scale-to-zero olduğu
+    için aralık 20 dk olunca aylık compute tüketimi kotanın altında kalır.
+    """
+    return None
