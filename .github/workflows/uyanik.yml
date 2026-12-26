@@ -1,13 +1,29 @@
 name: Uyanik tut
 
+# Render ucretsiz instance 15 dakika trafik almazsa uyur. Bu is akisi
+# 02:00-22:59 UTC (05:00-01:55 Istanbul) arasinda 20 dakikada bir saglik
+# kontrolu yapar. 20 dakika aralik Neon Free 100 CU-saat/ay kotasini korur
+# (5 dakikada bir ping veritabanini hic uyutmaz ve kotayi tuketir).
+# Gece uyumasi bilinclidir: 01:55-05:00 arasi ping atilmaz.
 on:
   schedule:
-    - cron: "*/5 2-22 * * *"   # 05:00-01:55 (Istanbul) arasi 5 dakikada bir
+    - cron: "*/20 2-22 * * *"
   workflow_dispatch:
 
 jobs:
   ping:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Saglik kontrolu
-        run: curl -fsS --max-time 90 https://a-key.onrender.com/api/saglik
+        run: |
+          for deneme in 1 2 3; do
+            kod=$(curl -s -o /dev/null -w "%{http_code}" --max-time 90 \
+              https://a-key.onrender.com/api/saglik || true)
+            echo "deneme $deneme: HTTP $kod"
+            if [ "$kod" = "200" ]; then
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "Servis uyuyor ya da gecici hata; sonraki tur yeniden deneyecek."
