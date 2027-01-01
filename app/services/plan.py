@@ -35,6 +35,7 @@ from .program import (
     OKUL_GUNU_AZAMI_DK,
     gun_cercevesi,
     pencere_bosluklari,
+    resmi_tatil_mi,
     sigiyor_mu,
     zamanlari_yerlestir,
 )
@@ -200,14 +201,19 @@ def _konu_basligi(konu: Konu, yanlislar: dict[int, int]) -> str:
     return f"{konu.ad} konu çalışması"
 
 
-def _gunluk_hedef(profil: Profil) -> int:
+def _gunluk_hedef(profil: Profil, tarih: date | None = None) -> int:
     """Günlük çalışma hedefi; okula giden öğrenciye PDR üst sınırı uygulanır.
 
     Okul gününde 4,5 saatten fazla çalışmak akşam bloklarını gece yarısına
     taşıdığı için hedef kırpılır; mezun öğrencide sınır uygulanmaz.
+    Resmi tatilde (okul yok) okul günü sınırı uygulanmaz.
     """
     hedef = max(60, min(600, profil.gunluk_hedef_dk))
     if profil.sinif:
+        if tarih is not None:
+            if tarih.weekday() < 5 and not resmi_tatil_mi(tarih):
+                return min(hedef, OKUL_GUNU_AZAMI_DK)
+            return hedef
         return min(hedef, OKUL_GUNU_AZAMI_DK)
     return hedef
 
@@ -261,7 +267,7 @@ def _gun_olculeri(
     günlük hedef verilir.
     """
     pencereler = gun_cercevesi(tarih, profil)["pencereler"]
-    ust = _gunluk_hedef(profil)
+    ust = _gunluk_hedef(profil, tarih)
     hedef = ust if hedef_dk is None else max(60, min(ust, hedef_dk))
     while hedef >= 90:
         olculer = _blok_olculeri(hedef)
@@ -290,7 +296,7 @@ def _gun_durumu(
     """(tamamlananlar, süreleri, kalan hedef dakikası, son sıra numarası)."""
     mevcut = _tamamlananlar(db, profil, tarih)
     sureler = [m.sure_dk or 0 for m in mevcut]
-    kalan = max(60, _gunluk_hedef(profil) - sum(sureler))
+    kalan = max(60, _gunluk_hedef(profil, tarih) - sum(sureler))
     sira = max((m.sira or 0 for m in mevcut), default=0)
     return mevcut, sureler, kalan, sira
 
@@ -544,7 +550,7 @@ def _gun_sonu_doldur(
 
     cerceve = gun_cercevesi(tarih, profil, any(m.tur == "deneme" for m in maddeler))
     # Ek bloklar hedefi EK_BLOK_PAYI_DK kadar aşabilir, günün tavanını aşamaz
-    tavan = min(cerceve["azami_dk"], _gunluk_hedef(profil) + EK_BLOK_PAYI_DK)
+    tavan = min(cerceve["azami_dk"], _gunluk_hedef(profil, tarih) + EK_BLOK_PAYI_DK)
     butce = tavan - sum(m.sure_dk or 30 for m in maddeler)
     parcalar: list[PlanItem] = list(maddeler)
     sureler = [m.sure_dk or 30 for m in maddeler]
@@ -938,8 +944,9 @@ def aylik_plan_uret(
         mevcut, ek, kalan_hedef, sira = _gun_durumu(db, profil, tarih)
 
         # Cumartesi: tam süreli deneme sınavı (haftalar arasında TYT/AYT dönüşümlü)
+        # Resmi tatil gününde deneme yazılmaz; o gün tatil düzeni uygulanır.
         # Tamamlanmış deneme günü yeniden yazılmaz (maddeler ikilenmesin).
-        if tarih.weekday() == 5:
+        if tarih.weekday() == 5 and not resmi_tatil_mi(tarih):
             if mevcut:
                 continue
             tur = "TYT" if hafta_no % 2 == 0 else "AYT"

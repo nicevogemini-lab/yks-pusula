@@ -1403,6 +1403,7 @@ def plan_getir(profil_id: int, gun: int = 7, db: Session = Depends(get_db)):
                 "bugun": tarih == baslangic,
                 "gun_tipi": cerceve["tip"],
                 "gun_tipi_etiketi": cerceve["tip_etiketi"],
+                "tatil_adi": cerceve.get("tatil_adi", ""),
                 "uyanma": cerceve["uyanma"],
                 "yatis": cerceve["yatis"],
                 "okul": cerceve["okul"],

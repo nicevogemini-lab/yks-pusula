@@ -53,7 +53,61 @@ TIP_ETIKET = {
     "okul": "Okul günü",
     "deneme": "Deneme günü",
     "hafta_sonu": "Hafta sonu",
+    "tatil": "Resmi tatil",
 }
+
+# Türkiye resmi tatilleri (tam gün). Arife günleri de okul planlanmaz.
+# Dini bayramlar hicri takvime göre değişir; yaygın takvim tarihleri eklendi.
+_SABIT_TATILLER = {
+    (1, 1),   # Yılbaşı
+    (4, 23),  # Ulusal Egemenlik ve Çocuk Bayramı
+    (5, 1),   # Emek ve Dayanışma Günü
+    (5, 19),  # Atatürk'ü Anma, Gençlik ve Spor Bayramı
+    (7, 15),  # Demokrasi ve Milli Birlik Günü
+    (8, 30),  # Zafer Bayramı
+    (10, 29), # Cumhuriyet Bayramı
+}
+# Yıla göre değişen dini bayramlar (arife dahil, tam gün tatil kabul edilir)
+_DINI_TATILLER = {
+    2025: [
+        (3, 30), (3, 31), (4, 1),  # Ramazan Bayramı
+        (6, 6), (6, 7), (6, 8), (6, 9),  # Kurban Bayramı
+    ],
+    2026: [
+        (3, 19), (3, 20), (3, 21), (3, 22),  # Ramazan Bayramı (arife+)
+        (5, 26), (5, 27), (5, 28), (5, 29), (5, 30),  # Kurban Bayramı (arife+)
+    ],
+    2027: [
+        (3, 9), (3, 10), (3, 11), (3, 12),  # Ramazan Bayramı (arife+)
+        (5, 16), (5, 17), (5, 18), (5, 19), (5, 20),  # Kurban Bayramı (arife+)
+    ],
+    2028: [
+        (2, 26), (2, 27), (2, 28), (2, 29),  # Ramazan Bayramı (arife+, 2028 artık yıl)
+        (5, 5), (5, 6), (5, 7), (5, 8), (5, 9),  # Kurban Bayramı (arife+)
+    ],
+}
+
+
+def resmi_tatil_mi(tarih: date) -> str:
+    """Tarih resmi tatilse adını, değilse boş metin döndürür."""
+    if (tarih.month, tarih.day) in _SABIT_TATILLER:
+        adlar = {
+            (1, 1): "Yılbaşı",
+            (4, 23): "23 Nisan Ulusal Egemenlik ve Çocuk Bayramı",
+            (5, 1): "1 Mayıs Emek ve Dayanışma Günü",
+            (5, 19): "19 Mayıs Atatürk'ü Anma, Gençlik ve Spor Bayramı",
+            (7, 15): "15 Temmuz Demokrasi ve Milli Birlik Günü",
+            (8, 30): "30 Ağustos Zafer Bayramı",
+            (10, 29): "29 Ekim Cumhuriyet Bayramı",
+        }
+        return adlar.get((tarih.month, tarih.day), "Resmi tatil")
+    for ay, gun in _DINI_TATILLER.get(tarih.year, []):
+        if tarih.month == ay and tarih.day == gun:
+            # basit adlandırma
+            if ay in (2, 3, 4):
+                return "Ramazan Bayramı"
+            return "Kurban Bayramı"
+    return ""
 
 
 def _dk(saat: str | None, varsayilan: str = "") -> int:
@@ -289,6 +343,43 @@ def _pazar_cercevesi(uyanma: int, yatis: int) -> tuple[list[dict], list[dict]]:
     return rutin, pencereler
 
 
+def _tatil_cercevesi(uyanma: int, yatis: int, tatil_adi: str) -> tuple[list[dict], list[dict]]:
+    """Resmi tatil (okul yok): hafta sonu benzeri dengeli çalışma günü."""
+    rutin: list[dict] = []
+    pencereler: list[dict] = []
+    rutin.append(
+        _dilim(uyanma, uyanma + 45, "Uyanış + kahvaltı", "yemek",
+               f"{tatil_adi} günü: okul yok, düzeni korumak için aynı saatte kalk.")
+    )
+    w1 = uyanma + 60
+    pencereler.append(_pencere(w1, w1 + 90, "1. blok"))
+    mola1 = w1 + 90
+    rutin.append(_dilim(mola1, mola1 + 20, "Mola: hareket, su, ekran yok", "mola"))
+    w2 = mola1 + 20
+    pencereler.append(_pencere(w2, w2 + 90, "2. blok"))
+    ogle = w2 + 90
+    rutin.append(_dilim(ogle, ogle + 60, "Öğle yemeği + dinlenme", "yemek"))
+    w3 = ogle + 60
+    pencereler.append(_pencere(w3, w3 + 75, "3. blok"))
+    serbest = w3 + 75
+    rutin.append(_dilim(serbest, serbest + 90, "Serbest zaman: aile, dinlenme", "serbest",
+                        "Tatil günü dinlenmesi de programın parçası."))
+    aksam = max(serbest + 90, yatis - 240)
+    kapanis_bas = yatis - (KAPANIS_DK + YATIS_HAZIRLIK_DK)
+    rutin.append(_dilim(aksam, aksam + 45, "Akşam yemeği", "yemek"))
+    if kapanis_bas > aksam + 45:
+        pencereler.append(_pencere(aksam + 45, min(aksam + 105, kapanis_bas), "Hafif tekrar"))
+    rutin.append(
+        _dilim(kapanis_bas, kapanis_bas + KAPANIS_DK,
+               "Günü kapat: plan kontrolü, çanta, yarının listesi", "hazirlik")
+    )
+    rutin.append(
+        _dilim(yatis - YATIS_HAZIRLIK_DK, yatis, "Ekranı kapat, yatışa hazırlık", "hazirlik")
+    )
+    rutin.append(_dilim(yatis, yatis, "Yatış — ışıklar kapalı", "uyku"))
+    return rutin, pencereler
+
+
 def gun_cercevesi(
     tarih: date, profil: Profil | None = None, deneme_var: bool = False
 ) -> dict:
@@ -298,10 +389,11 @@ def gun_cercevesi(
     if yatis <= uyanma + 600:
         yatis = uyanma + 16 * 60  # en az 8 saatlik uyanık dönem
     hafta_sonu = tarih.weekday() >= 5
+    tatil_adi = resmi_tatil_mi(tarih)
 
     okul: dict | None = None
     donus_dk = 0
-    if not hafta_sonu:
+    if not hafta_sonu and not tatil_adi:
         okul_bas = _profil_saati(profil, "okul_baslangic", VARSAYILAN_OKUL_BASLANGIC)
         okul_bit = _profil_saati(profil, "okul_bitis", VARSAYILAN_OKUL_BITIS)
         if okul_bit <= okul_bas:
@@ -326,6 +418,9 @@ def gun_cercevesi(
             "bitis": _ss(okul_bit),
             "donus": _ss(donus_dk),
         }
+    elif tatil_adi:
+        rutin, pencereler = _tatil_cercevesi(uyanma + 60, yatis, tatil_adi)
+        tip = "tatil"
     elif tarih.weekday() == 5:
         rutin, pencereler = _cumartesi_cercevesi(uyanma + 105, yatis, deneme_var)
         tip = "deneme" if deneme_var else "hafta_sonu"
@@ -344,6 +439,8 @@ def gun_cercevesi(
                 f"Okul gününde önerilen üst sınır {OKUL_GUNU_AZAMI_DK} dakika; "
                 "daha uzun süre verimi düşürdüğü için pencereler buna göre sınırlandı."
             )
+    if tip == "tatil":
+        notlar.append(f"Bugün resmi tatil ({tatil_adi}): okul yok, çalışma pencereleri tatil düzenine göre kuruldu.")
     if tip == "deneme":
         notlar.append("Deneme gerçek sınav saatiyle aynı saatte (10.15) çözülür.")
     if tip == "hafta_sonu" and tarih.weekday() == 6:
@@ -357,6 +454,7 @@ def gun_cercevesi(
         "gun_adi": GUN_ADLARI[tarih.weekday()],
         "tip": tip,
         "tip_etiketi": TIP_ETIKET[tip],
+        "tatil_adi": tatil_adi,
         "uyanma": _ss(uyanma),
         "yatis": _ss(yatis),
         "okul": okul,
@@ -549,10 +647,10 @@ def beceri_dengesi(
     konu_map: dict[int, Konu],
     ek: dict[str, int] | None = None,
 ) -> list[dict]:
-    """Haftalık dakikaların Maarif beceri kodlarına dağılımı.
+    """Haftalik dakikalarin Maarif beceri kodlarina dagilimi.
 
-    ``ek`` ile plan maddesi olmayan rütin bloklar (ör. pazar SD öz
-    değerlendirmesi) dengeye katılır.
+    ``ek`` ile plan maddesi olmayan rutin bloklar (or. pazar SD oz
+    degerlendirmesi) dengeye katilir.
     """
     toplam: dict[str, float] = {}
     for madde in maddeler:
@@ -585,7 +683,7 @@ def beceri_dengesi(
 def deneme_odagi(
     maddeler: list[PlanItem], konu_map: dict[int, Konu], yanlislar: dict[int, int]
 ) -> dict:
-    """Denemede yanlış çıkan konulara ayrılan dakika payı."""
+    """Denemede yanlis cikan konulara ayrilan dakika payi."""
     toplam = sum(m.sure_dk or 0 for m in maddeler) or 0
     odak = [m for m in maddeler if m.konu_id and yanlislar.get(m.konu_id)]
     odak_dk = sum(m.sure_dk or 0 for m in odak)

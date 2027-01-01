@@ -265,27 +265,57 @@ function soruUretKarti(durum) {
       h("div", { class: "form-alan" }, h("label", { text: "Adet" }), adetSecim),
       h("div", { class: "form-alan" }, h("label", { text: "Zorluk" }), zorlukSecim),
       uret),
-    h("p", { class: "soru-ipucu", text: "Sorular metin olarak üretilir; şekil/grafik yerine metin tablo ve veri kullanılır. Doğru cevap, sen seçim yaptıktan sonra açılır." }),
+    h("p", { class: "soru-ipucu", text: "Sorular Maarif Modeli standartlarına uygun (bağlam temelli, üst düzey düşünme, kazanım odaklı, kavram yanılgısı çeldiricili) üretilir. Şekil yalnızca zorunluysa gösterilir. Doğru cevap, seçtikten sonra açılır." }),
     cikti
   );
 }
 
 const US_DESENI =
   /\^\{([^{}]+)\}|\^\(([^()]{1,16})\)|\^([-+]?[\d.,]+|[A-Za-zÇĞİÖŞÜçğıöşü]+)/g;
+const KOK_DESENI = /kök\(([^()]+)\)|√\(([^()]+)\)|√(\d+(?:[.,]\d+)?|[A-Za-zÇĞİÖŞÜçğıöşü])|\(kök\)\s*(\d+(?:[.,]\d+)?|[A-Za-zÇĞİÖŞÜçğıöşü])/g;
 
-/** "2^10", "x^{2}", "2^(a+b)" gibi üsleri <sup> olarak çizer (XSS üretmez) */
+/** "2^10", "x^{2}", "kök(3)" gibi ifadeleri görsel sembollere çevirir (XSS üretmez) */
 function usluMetin(metin) {
   const parca = document.createDocumentFragment();
   const kaynak = String(metin ?? "");
   let son = 0;
   for (const eslesme of kaynak.matchAll(US_DESENI)) {
-    if (eslesme.index > son) parca.append(document.createTextNode(kaynak.slice(son, eslesme.index)));
+    if (eslesme.index > son) parca.append(zenginMetin(kaynak.slice(son, eslesme.index)));
     const us = eslesme[1] ?? (eslesme[2] ? `(${eslesme[2]})` : eslesme[3]);
     parca.append(h("sup", { text: us }));
     son = eslesme.index + eslesme[0].length;
   }
-  if (son < kaynak.length) parca.append(document.createTextNode(kaynak.slice(son)));
+  if (son < kaynak.length) parca.append(zenginMetin(kaynak.slice(son)));
   return parca;
+}
+
+function zenginMetin(metin) {
+  const parca = document.createDocumentFragment();
+  const kaynak = String(metin ?? "");
+  let son = 0;
+  for (const eslesme of kaynak.matchAll(KOK_DESENI)) {
+    if (eslesme.index > son) parca.append(document.createTextNode(kaynak.slice(son, eslesme.index)));
+    const ic = eslesme[1] ?? eslesme[2] ?? eslesme[3] ?? eslesme[4] ?? "";
+    parca.append(h("span", { class: "mat-kok" }, "\u221A", h("span", { class: "mat-kok-ic" }, usluMetin(ic))));
+    son = eslesme.index + eslesme[0].length;
+  }
+  if (son < kaynak.length) parca.append(document.createTextNode(kaynak.slice(son)));
+  return parca.childNodes.length === 1 ? parca.firstChild : parca;
+}
+
+function guvenliSekilSvg(svg) {
+  const ham = String(svg ?? "").trim();
+  if (!ham) return null;
+  if (!/^<svg[\s>]/i.test(ham) || !/<\/svg>\s*$/i.test(ham)) return null;
+  if (/<script|<foreignObject|<iframe|<embed|<object|<link|<meta|<style|\bon\w+\s*=|javascript:|xlink:href|href\s*=|src\s*=|url\s*\(/i.test(ham)) return null;
+  return ham;
+}
+
+function sekilGorunumu(svg) {
+  const temiz = guvenliSekilSvg(svg);
+  if (!temiz) return null;
+  return h("div", { class: "soru-sekil-wrap" },
+    h("img", { class: "soru-sekil", src: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(temiz), alt: "Soru şekli", loading: "lazy" }));
 }
 
 function soruGorunumu(soru, sira) {
@@ -342,6 +372,7 @@ function soruGorunumu(soru, sira) {
       rozet(soru.beceri || "beceri", "marka"),
       soru.kazanim ? h("span", { class: "soru-kazanim", text: soru.kazanim }) : null),
     h("p", { class: "soru-metin" }, usluMetin(soru.soru)),
+    sekilGorunumu(soru.sekil_svg),
     soru.veri ? h("pre", { class: "soru-veri", text: soru.veri }) : null,
     secenekler,
     ipucu,

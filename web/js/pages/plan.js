@@ -391,8 +391,8 @@ function gunlukListe(veri, durum) {
         h("b", { text: gun.gun_adi }),
         h("span", { class: "tarih", text: tarihTr(gun.tarih) }),
         h("span", {
-          class: `rozet ${gun.gun_tipi === "deneme" ? "uyari" : ""}`.trim(),
-          text: gun.gun_tipi_etiketi,
+          class: `rozet ${gun.gun_tipi === "deneme" || gun.gun_tipi === "tatil" ? "uyari" : ""}`.trim(),
+          text: gun.gun_tipi === "tatil" && gun.tatil_adi ? `Resmi tatil: ${gun.tatil_adi}` : gun.gun_tipi_etiketi,
         }),
         gun.bugun ? h("span", { class: "rozet marka", text: "bugün" }) : null,
         h("span", {

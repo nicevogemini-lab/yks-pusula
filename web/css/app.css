@@ -1578,3 +1578,8 @@ ol.balon-liste { list-style: decimal outside; }
   .kart { box-shadow: none; border-color: #ccc; break-inside: avoid; }
   body { background: #fff; }
 }
+
+.soru-sekil-wrap { margin: 10px 0; padding: 10px; border: 1px solid var(--cizgi); border-radius: 10px; background: #fff; text-align: center; overflow-x: auto; }
+.soru-sekil { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+.mat-kok { white-space: nowrap; }
+.mat-kok-ic { border-top: 1px solid currentColor; padding: 0 2px; margin-left: 1px; }

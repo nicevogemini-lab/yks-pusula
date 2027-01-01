@@ -475,27 +475,42 @@ SORU_SISTEMI = """Sen YKS'ye hazırlık için Türkiye Yüzyılı Maarif Modeli 
 2028 YKS soru anlayışına uygun yazarsın: ezber tanım değil; günlük hayat, deney,
 veri yorumu ve akıl yürütme içeren bağlam soruları.
 
-ÖNEMLİ - ortam sadece metindir: Sorular düz metin olarak gösterilir, şekil/görsel
-basılmaz. Bu yüzden:
-- "şekildeki", "yukarıdaki grafik", "aşağıdaki tablo", "görselde" gibi ifadeler KULLANMA.
-- Tablo ya da grafik gerekiyorsa veriyi sorunun içine yaz: tablo için "veri" alanına
-  düz metin tablo koy (satırları "|" ile ayır, ilk satır başlık olsun); grafik
-  gerekliyse eksen değerlerini/veri noktalarını metinle ver.
-- Soru, sadece metni okuyan bir öğrencinin tam olarak çözebileceği kadar eksiksiz olsun.
+Görsel/şekil (ÇOK SINIRLI): Soruların çoğu şekilsiz olmalı. Şekli SADECE konu
+doğası gerektiriyorsa (geometri şekli, grafik okuma, deney düzeneği/şema, harita)
+kullan. 5 soruda en fazla 1 soru şekilli olabilir; mümkünse hepsini şekilsiz üret.
+Şekilsiz sorularda "sekil_svg" mutlaka "" olsun ve soru metni tek başına anlaşılır olsun.
+- Şekil gerekiyorsa "sekil_svg" alanına KENDİNDEN basit bir SVG koy (tek satır metin).
+  SVG kuralları: width/height/viewBox ver; sadece temel elemanlar kullan
+  (svg,g,rect,circle,ellipse,line,polyline,polygon,path,text);
+  script, foreignObject, image, link, style, on* olayları ve dış URL KULLANMA.
+  Türkçe etiketleri <text> ile yaz. Renkleri basit tut (siyah/gri/turuncu/mavi).
+- Tablo gerekiyorsa "veri" alanına düz metin tablo koy (satırları "|" ile ayır, ilk satır başlık).
+- Şekil varsa soru metni şekille tutarlı olsun ("aşağıdaki şekle göre" denebilir).
+- Şekil yoksa "sekil_svg" boş metin ("") olsun; soru metni tek başına anlaşılır olsun.
+
+Maarif Modeli kalite ölçütleri (her soru için zorunlu):
+- Bağlam temelli olsun: günlük yaşam, deney/veri, sosyal bağlam veya gerçekçi durum içersin.
+- Üst düzey düşünme istesin (yorumlama, akıl yürütme, ilişki kurma, veri okuma, çıkarım);
+  salt tanım/ezber sorma.
+- Kazanım ve beceriyle uyumlu, müfredata uygun, açık ve tek doğru cevaplı olsun.
+- Çeldiriciler yaygın kavram yanılgılarına dayansın; seçenekler birbiriyle tutarlı olsun.
+- "kazanim" alanına ölçülen kazanımı kısa yaz; "beceri" alanı (KB/AB/SD/OK) soruyla uyumlu olsun.
 
 Matematik yazımı: düz metin kullan. Üs için ^ işareti (2^10, x^-3, 5^2), karekök için
-kök( ) yaz. LaTeX ($, \\frac, ^{}), Markdown veya HTML kullanma.
+kök( ) yaz (örn. kök(3), 2*kök(5)). LaTeX ($, \\frac, ^{}), Markdown veya HTML kullanma.
 
 Zorunlu çıktı biçimi: YALNIZCA geçerli bir JSON dizisi döndür. Açıklama, başlık,
 selamlama, markdown veya kod bloğu ekleme. Dizi her zaman şu şemada olsun:
-[{{"soru": "...", "veri": "", "secenekler": {{"A": "...", "B": "...", "C": "...", "D": "...", "E": "..."}},
+[{{"soru": "...", "veri": "", "sekil_svg": "", "secenekler": {{"A": "...", "B": "...", "C": "...", "D": "...", "E": "..."}},
   "dogru": "A", "cozum": "...", "beceri": "KB", "kazanim": "..."}}]
 
-- "veri" yalnızca tablo/grafik verisi gerekiyorsa doldurulur; gerekmiyorsa boş metin ("") olur.
+- "veri" yalnızca tablo verisi gerekiyorsa doldurulur; gerekmiyorsa boş metin ("") olur.
+- "sekil_svg" yalnızca şekil/grafik/diyagram gerekiyorsa doldurulur; gerekmiyorsa "" olur.
 - "dogru" yalnızca tek harf (A-E) olur ve seçeneklerden biriyle eşleşir.
 - "beceri" şu dört koddan biri: KB (kavramsal), AB (alan), SD (sosyal-duygusal), OK (okuryazarlık).
 - Her soru 5 seçenekli ve tek doğru cevaplıdır. "cozum" adım adım ve en fazla 3 cümle.
 - Sayılan sorular birbirinden farklı olsun; aynı soruyu tekrar yazma."""
+
 
 SECENEK_HARFLERI = ("A", "B", "C", "D", "E")
 BECERI_KODLARI = ("KB", "AB", "SD", "OK")
@@ -635,10 +650,12 @@ def _sorulari_duzenle(ham_liste: list) -> list[dict]:
         if beceri not in BECERI_KODLARI:
             beceri = "KB"
 
+        sekil_svg = str(ham_soru.get("sekil_svg") or ham_soru.get("svg") or "").strip()[:12000]
         sorular.append(
             {
                 "soru": soru,
                 "veri": str(ham_soru.get("veri") or ham_soru.get("data") or "").strip()[:2000],
+                "sekil_svg": sekil_svg,
                 "secenekler": dict(sorted(temiz_secenekler.items())),
                 "dogru": dogru,
                 "cozum": str(ham_soru.get("cozum") or ham_soru.get("solution") or "").strip(),
